@@ -1,7 +1,7 @@
 "use client";
 
-import { Html } from "@react-three/drei";
-import { Canvas, ThreeEvent } from "@react-three/fiber";
+import { Html, OrthographicCamera } from "@react-three/drei";
+import { Canvas, ThreeEvent, useThree } from "@react-three/fiber";
 import { useState } from "react";
 import { ROOM_DANGER, ROOM_LABELS } from "@/game/presets";
 import type { Character, PlayerView, RoomType } from "@/game/types";
@@ -14,6 +14,20 @@ const DANGER_COLORS = {
   danger: "#ff6570",
   special: "#a6f5da",
 };
+
+function ResponsiveCamera() {
+  const { size } = useThree();
+  const zoom = Math.max(18, Math.min(68, size.width / 15.2, size.height / 12.4));
+
+  return (
+    <OrthographicCamera
+      makeDefault
+      position={[9, 11, 9]}
+      zoom={zoom}
+      onUpdate={(camera) => camera.lookAt(0, 0, 0)}
+    />
+  );
+}
 
 function RoomCore({ type, accent }: { type: RoomType; accent: string }) {
   if (type === "room-25") return <>
@@ -64,7 +78,7 @@ function Tile({ tile, selectable, selected, onSelect }: { tile: ViewTile; select
         <group>
           {[[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].map(([x, z], index) => <mesh key={index} position={[x, .38, z]} castShadow><boxGeometry args={[.13, .58, .13]} /><meshStandardMaterial color="#20332b" metalness={.4} roughness={.65} /></mesh>)}
           <RoomCore type={roomType!} accent={accent} />
-          <Html position={[0, 1.08, 0]} center distanceFactor={11}><div className="tile-label">{ROOM_LABELS[roomType!]}</div></Html>
+          <Html position={[0, 1.08, 0]} center><div className="tile-label">{ROOM_LABELS[roomType!]}</div></Html>
         </group>
       )}
       {tile.beacons.map((playerId, index) => <mesh key={playerId} position={[-.63 + index * .18, .24, -.63]} rotation={[-Math.PI / 2, 0, 0]}><torusGeometry args={[.08, .025, 7, 16]} /><meshBasicMaterial color="#f2d071" /></mesh>)}
@@ -102,7 +116,8 @@ export function BoardScene({ state, selectableTileIds, selectedTileId, onTileSel
   const [rotation, setRotation] = useState(0);
   return <>
     <div className="board-legend"><strong>Complexe actif</strong><span>Tour {state.turn}/{state.maxTurns} · {state.mode === "cooperation" ? "Coopération" : "Suspicion"}</span></div>
-    <Canvas shadows orthographic camera={{ position: [9, 11, 9], zoom: 52 }} dpr={[1, 1.5]} fallback={<p className="webgl-fallback">Votre navigateur doit prendre en charge WebGL 2.</p>}>
+    <Canvas shadows dpr={[1, 1.5]} fallback={<p className="webgl-fallback">Votre navigateur doit prendre en charge WebGL 2.</p>}>
+      <ResponsiveCamera />
       <color attach="background" args={["#060d0b"]} /><fog attach="fog" args={["#060d0b", 14, 28]} />
       <ambientLight intensity={.72} color="#b7dfd0" /><hemisphereLight intensity={.65} color="#b9f6df" groundColor="#07100d" />
       <directionalLight castShadow position={[7, 12, 5]} intensity={2.6} color="#e8fff7" shadow-mapSize={[1024, 1024]} />
