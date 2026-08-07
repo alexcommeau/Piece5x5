@@ -50,7 +50,9 @@ export function GameRoomClient({ code }: { code: string }) {
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
+  const [turnTransition, setTurnTransition] = useState<{ roomCode: string; turn: number }>();
   const socketRef = useRef<WebSocket | null>(null);
+  const lastTurnRef = useRef<{ roomCode: string; turn: number } | undefined>(undefined);
 
   // La session vit dans le stockage du navigateur et doit être lue après hydratation.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -68,7 +70,12 @@ export function GameRoomClient({ code }: { code: string }) {
       socket.onopen = () => { attempts = 0; setConnected(true); setError(""); };
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data) as ServerMessage;
-        if (message.kind === "snapshot") setState(message.state);
+        if (message.kind === "snapshot") {
+          const previousTurn = lastTurnRef.current?.roomCode === code ? lastTurnRef.current.turn : undefined;
+          lastTurnRef.current = { roomCode: code, turn: message.state.turn };
+          if (previousTurn !== undefined && message.state.turn > previousTurn) setTurnTransition({ roomCode: code, turn: message.state.turn });
+          setState(message.state);
+        }
         if (message.kind === "chat") setChat((current) => current.some((entry) => entry.id === message.id) ? current : [...current.slice(-99), message]);
         if (message.kind === "error") {
           setError(message.message);
@@ -131,7 +138,7 @@ export function GameRoomClient({ code }: { code: string }) {
     </header>
     {!state ? <div className="loading-screen"><div className="loading-glyph" aria-label="Synchronisation" /></div> : state.phase === "lobby"
       ? <Lobby state={state} sendCommand={sendCommand} leaveRoom={leaveRoom} />
-      : <Game state={state} chat={chat} sendCommand={sendCommand} sendChat={sendChat} />}
+      : <Game state={state} chat={chat} transitionTurn={turnTransition?.roomCode === code ? turnTransition.turn : undefined} sendCommand={sendCommand} sendChat={sendChat} />}
     {error && <div className="toast-error" role="alert">{error}</div>}
   </main>;
 }
@@ -163,7 +170,7 @@ function Lobby({ state, sendCommand, leaveRoom }: { state: PlayerView; sendComma
   </section>;
 }
 
-function Game({ state, chat, sendCommand, sendChat }: { state: PlayerView; chat: ChatEntry[]; sendCommand(command: GameCommand): void; sendChat(text: string): void }) {
+function Game({ state, chat, transitionTurn, sendCommand, sendChat }: { state: PlayerView; chat: ChatEntry[]; transitionTurn?: number; sendCommand(command: GameCommand): void; sendChat(text: string): void }) {
   const [tab, setTab] = useState<"actions" | "players" | "log">("actions");
   const [selectedTile, setSelectedTile] = useState<string>();
   const [selectedCharacter, setSelectedCharacter] = useState<string>();
@@ -200,7 +207,10 @@ function Game({ state, chat, sendCommand, sendChat }: { state: PlayerView; chat:
   function resolveDecision() { sendCommand({ type: "resolve-decision", targetTileId: selectedTile, direction }); }
 
   return <div className="game-layout">
-    <section className="board-area"><BoardScene state={state} selectableTileIds={selectableTileIds} selectedTileId={selectedTile} onTileSelect={tileSelect} /></section>
+    <section className="board-area">
+      <BoardScene state={state} selectableTileIds={selectableTileIds} selectedTileId={selectedTile} onTileSelect={tileSelect} />
+      {transitionTurn === state.turn && <TurnTransition key={transitionTurn} turn={transitionTurn} maxTurns={state.maxTurns} />}
+    </section>
     <aside className="game-sidebar">
       <div className="sidebar-tabs"><button className={tab === "actions" ? "active" : ""} onClick={() => setTab("actions")}>Actions</button><button className={tab === "players" ? "active" : ""} onClick={() => setTab("players")}>Candidats</button><button className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Journal</button></div>
       <div className="sidebar-scroll">
@@ -212,6 +222,17 @@ function Game({ state, chat, sendCommand, sendChat }: { state: PlayerView; chat:
       <ChatPanel entries={chat} sendChat={sendChat} />
       {state.privateReveal && <SecretReveal state={state} sendCommand={sendCommand} />}
     </aside>
+  </div>;
+}
+
+function TurnTransition({ turn, maxTurns }: { turn: number; maxTurns: number }) {
+  return <div className="turn-transition" role="status" aria-live="polite" aria-atomic="true">
+    <span className="turn-transition-scan" />
+    <div className="turn-transition-frame">
+      <span>Nouveau cycle</span>
+      <strong><small>Tour</small>{String(turn).padStart(2, "0")}</strong>
+      <em>Transmission {turn} / {maxTurns}</em>
+    </div>
   </div>;
 }
 

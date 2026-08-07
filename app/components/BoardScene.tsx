@@ -78,7 +78,7 @@ function Tile({ tile, selectable, selected, onSelect }: { tile: ViewTile; select
         <group>
           {[[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].map(([x, z], index) => <mesh key={index} position={[x, .38, z]} castShadow><boxGeometry args={[.13, .58, .13]} /><meshStandardMaterial color="#20332b" metalness={.4} roughness={.65} /></mesh>)}
           <RoomCore type={roomType!} accent={accent} />
-          <Html position={[0, 1.08, 0]} center><div className="tile-label">{ROOM_LABELS[roomType!]}</div></Html>
+          <Html position={[0, 1.08, 0]} center zIndexRange={[4, 4]}><div className="tile-label">{ROOM_LABELS[roomType!]}</div></Html>
         </group>
       )}
       {tile.beacons.map((playerId, index) => <mesh key={playerId} position={[-.63 + index * .18, .24, -.63]} rotation={[-Math.PI / 2, 0, 0]}><torusGeometry args={[.08, .025, 7, 16]} /><meshBasicMaterial color="#f2d071" /></mesh>)}
