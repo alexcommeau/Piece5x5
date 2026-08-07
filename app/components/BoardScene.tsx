@@ -1,12 +1,21 @@
 "use client";
 
 import { Html, OrthographicCamera } from "@react-three/drei";
-import { Canvas, ThreeEvent, useThree } from "@react-three/fiber";
-import { useState } from "react";
+import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
+import { MathUtils, type Group } from "three";
 import { ROOM_DANGER, ROOM_LABELS } from "@/game/presets";
 import type { Character, PlayerView, RoomType } from "@/game/types";
 
 type ViewTile = PlayerView["board"][number];
+
+const ROTATION_STEP = Math.PI / 2;
+const DRAG_SENSITIVITY = .009;
+const DRAG_THRESHOLD = 5;
+
+function snapRotation(rotation: number) {
+  return Math.round(rotation / ROTATION_STEP) * ROTATION_STEP;
+}
 
 const DANGER_COLORS = {
   safe: "#72e4ac",
@@ -98,9 +107,18 @@ function Figure({ character, tile, index }: { character: Character; tile: ViewTi
   );
 }
 
-function Board({ state, selectableTileIds, selectedTileId, rotation, onTileSelect }: { state: PlayerView; selectableTileIds: string[]; selectedTileId?: string; rotation: number; onTileSelect(tileId: string): void }) {
+function Board({ state, selectableTileIds, selectedTileId, targetRotation, dragging, renderedRotationRef, onTileSelect }: { state: PlayerView; selectableTileIds: string[]; selectedTileId?: string; targetRotation: number; dragging: boolean; renderedRotationRef: { current: number }; onTileSelect(tileId: string): void }) {
+  const groupRef = useRef<Group>(null);
+
+  useFrame((_, delta) => {
+    if (!groupRef.current) return;
+    const rotation = MathUtils.damp(groupRef.current.rotation.y, targetRotation, dragging ? 28 : 10, delta);
+    groupRef.current.rotation.y = rotation;
+    renderedRotationRef.current = rotation;
+  });
+
   return (
-    <group rotation={[0, rotation, 0]}>
+    <group ref={groupRef}>
       {state.board.map((tile) => <Tile key={tile.id} tile={tile} selectable={selectableTileIds.includes(tile.id)} selected={selectedTileId === tile.id} onSelect={onTileSelect} />)}
       {state.characters.filter((character) => character.alive).map((character) => {
         const tile = state.board.find((candidate) => candidate.id === character.tileId);
@@ -113,21 +131,66 @@ function Board({ state, selectableTileIds, selectedTileId, rotation, onTileSelec
 }
 
 export function BoardScene({ state, selectableTileIds, selectedTileId, onTileSelect }: { state: PlayerView; selectableTileIds: string[]; selectedTileId?: string; onTileSelect(tileId: string): void }) {
-  const [rotation, setRotation] = useState(0);
+  const [targetRotation, setTargetRotation] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const renderedRotationRef = useRef(0);
+  const drag = useRef<{ pointerId: number; startX: number; startY: number; startRotation: number; moved: boolean } | undefined>(undefined);
+  const suppressTileClick = useRef(false);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startRotation: renderedRotationRef.current, moved: false };
+    setTargetRotation(renderedRotationRef.current);
+    setDragging(true);
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    const distance = event.clientX - drag.current.startX;
+    if (Math.hypot(distance, event.clientY - drag.current.startY) >= DRAG_THRESHOLD) drag.current.moved = true;
+    setTargetRotation(drag.current.startRotation + distance * DRAG_SENSITIVITY);
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    const released = drag.current;
+    drag.current = undefined;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    suppressTileClick.current = released.moved;
+    setDragging(false);
+    setTargetRotation(snapRotation);
+    if (released.moved) window.setTimeout(() => { suppressTileClick.current = false; }, 0);
+  }
+
+  function rotateBy(direction: -1 | 1) {
+    setTargetRotation((rotation) => snapRotation(rotation) + direction * ROTATION_STEP);
+  }
+
   return <>
     <div className="board-legend"><strong>Complexe actif</strong><span>Tour {state.turn}/{state.maxTurns} · {state.mode === "cooperation" ? "Coopération" : "Suspicion"}</span></div>
-    <Canvas shadows dpr={[1, 1.5]} fallback={<p className="webgl-fallback">Votre navigateur doit prendre en charge WebGL 2.</p>}>
+    <Canvas
+      className={`board-canvas ${dragging ? "dragging" : ""}`}
+      shadows
+      dpr={[1, 1.5]}
+      fallback={<p className="webgl-fallback">Votre navigateur doit prendre en charge WebGL 2.</p>}
+      onPointerDown={startDrag}
+      onPointerMove={moveDrag}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+    >
       <ResponsiveCamera />
       <color attach="background" args={["#060d0b"]} /><fog attach="fog" args={["#060d0b", 14, 28]} />
       <ambientLight intensity={.72} color="#b7dfd0" /><hemisphereLight intensity={.65} color="#b9f6df" groundColor="#07100d" />
       <directionalLight castShadow position={[7, 12, 5]} intensity={2.6} color="#e8fff7" shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-6, 5, -4]} color="#dab55f" intensity={17} distance={14} />
-      <Board state={state} selectableTileIds={selectableTileIds} selectedTileId={selectedTileId} rotation={rotation} onTileSelect={onTileSelect} />
+      <Board state={state} selectableTileIds={selectableTileIds} selectedTileId={selectedTileId} targetRotation={targetRotation} dragging={dragging} renderedRotationRef={renderedRotationRef} onTileSelect={(tileId) => { if (!suppressTileClick.current) onTileSelect(tileId); }} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.03, 0]} receiveShadow><planeGeometry args={[32, 32]} /><meshStandardMaterial color="#050a08" roughness={1} /></mesh>
     </Canvas>
     <div className="board-controls" aria-label="Orientation du plateau">
-      <button className="icon-button" onClick={() => setRotation((value) => value - Math.PI / 2)} aria-label="Tourner le plateau à gauche">↶ gauche</button>
-      <button className="icon-button" onClick={() => setRotation((value) => value + Math.PI / 2)} aria-label="Tourner le plateau à droite">droite ↷</button>
+      <button className="icon-button" onClick={() => rotateBy(-1)} aria-label="Tourner le plateau à gauche">↶ gauche</button>
+      <button className="icon-button" onClick={() => rotateBy(1)} aria-label="Tourner le plateau à droite">droite ↷</button>
+      <span className="board-rotation-hint">Glisser · ancrage magnétique</span>
     </div>
   </>;
 }
