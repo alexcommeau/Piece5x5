@@ -7,6 +7,7 @@ import { ROOM_LABELS } from "@/game/presets";
 import type { GameCommand, ServerMessage } from "@/game/protocol";
 import type { ActionType, BoardPreset, Direction, GameMode, PlayerView } from "@/game/types";
 import { BoardScene } from "./BoardScene";
+import { RulesGuide } from "./RulesGuide";
 
 interface ChatEntry {
   id: string;
@@ -51,8 +52,10 @@ export function GameRoomClient({ code }: { code: string }) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
   const [turnTransition, setTurnTransition] = useState<{ roomCode: string; turn: number }>();
+  const [rulesOpen, setRulesOpen] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
   const lastTurnRef = useRef<{ roomCode: string; turn: number } | undefined>(undefined);
+  const rulesButtonRef = useRef<HTMLButtonElement>(null);
 
   // La session vit dans le stockage du navigateur et doit être lue après hydratation.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -112,6 +115,11 @@ export function GameRoomClient({ code }: { code: string }) {
     window.setTimeout(() => window.location.assign("/"), 150);
   }
 
+  const closeRules = useCallback(() => {
+    setRulesOpen(false);
+    window.requestAnimationFrame(() => rulesButtonRef.current?.focus());
+  }, []);
+
   async function submitJoin(event: FormEvent) {
     event.preventDefault();
     setJoining(true); setJoinError("");
@@ -132,7 +140,9 @@ export function GameRoomClient({ code }: { code: string }) {
       <div className="room-identity"><Link className="wordmark" href="/"><span className="wordmark-mark">25</span><span>COMPLEXE</span></Link><span className="room-code">ROOM {code}</span></div>
       <div className="room-identity">
         <button className="icon-button" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/room/${code}`)}>Copier l'invitation</button>
-        <Link className="icon-button" href="/regles">Règles</Link>
+        {state && state.phase !== "lobby"
+          ? <button ref={rulesButtonRef} type="button" className="icon-button" aria-haspopup="dialog" aria-expanded={rulesOpen} onClick={() => setRulesOpen(true)}>Règles</button>
+          : <Link className="icon-button" href="/regles">Règles</Link>}
         <div className="connection-pill"><i className={`connection-dot ${connected ? "online" : ""}`} /><span>{connected ? "liaison active" : "reconnexion"}</span></div>
       </div>
     </header>
@@ -140,7 +150,27 @@ export function GameRoomClient({ code }: { code: string }) {
       ? <Lobby state={state} sendCommand={sendCommand} leaveRoom={leaveRoom} />
       : <Game state={state} chat={chat} transitionTurn={turnTransition?.roomCode === code ? turnTransition.turn : undefined} sendCommand={sendCommand} sendChat={sendChat} />}
     {error && <div className="toast-error" role="alert">{error}</div>}
+    {rulesOpen && state?.phase !== "lobby" && <RulesModal onClose={closeRules} />}
   </main>;
+}
+
+function RulesModal({ onClose }: { onClose(): void }) {
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) { if (event.key === "Escape") onClose(); }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return <div className="rules-modal-layer">
+    <button type="button" className="rules-modal-backdrop" aria-label="Fermer les règles" onClick={onClose} />
+    <section className="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+      <header className="rules-modal-header">
+        <div><p className="eyebrow"><span /> Manuel candidat</p><h2 id="rules-modal-title">Règles du complexe</h2><p>La partie reste active pendant votre consultation.</p></div>
+        <button type="button" className="icon-button rules-modal-close" autoFocus onClick={onClose}>Fermer <span aria-hidden="true">×</span></button>
+      </header>
+      <div className="rules-modal-scroll"><RulesGuide modal /></div>
+    </section>
+  </div>;
 }
 
 function Lobby({ state, sendCommand, leaveRoom }: { state: PlayerView; sendCommand(command: GameCommand): void; leaveRoom(): void }) {

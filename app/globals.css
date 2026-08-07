@@ -97,7 +97,7 @@ a { color: inherit; text-decoration: none; }
 .room-topbar { flex: 0 0 68px; min-height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: rgba(7, 16, 13, .96); border-bottom: 1px solid var(--line); }
 .room-identity { display: flex; align-items: center; gap: 18px; }
 .room-code { display: flex; align-items: center; gap: 9px; color: var(--mint); font: 700 15px ui-monospace, monospace; letter-spacing: .16em; }
-.icon-button { min-height: 34px; padding: 0 12px; color: var(--muted); background: transparent; border: 1px solid var(--line); cursor: pointer; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.icon-button { min-height: 34px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); background: transparent; border: 1px solid var(--line); cursor: pointer; font: inherit; font-size: 10px; line-height: 1; letter-spacing: .1em; text-transform: uppercase; }
 .icon-button:hover, .icon-button.active { color: var(--mint); border-color: var(--mint); }
 .connection-pill { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
 .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 12px currentColor; }
@@ -207,6 +207,22 @@ a { color: inherit; text-decoration: none; }
 .secret-card h2 { margin: 0 0 8px; font: 700 38px var(--display); text-transform: uppercase; }
 .secret-card p { color: var(--muted); line-height: 1.6; }
 
+.rules-modal-layer { position: fixed; z-index: 35; inset: 0; display: grid; place-items: center; padding: 24px; }
+.rules-modal-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: rgba(2, 7, 5, .84); border: 0; backdrop-filter: blur(14px); cursor: default; }
+.rules-modal { position: relative; width: min(980px, 100%); max-height: min(780px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; background: #08130f; border: 1px solid rgba(156, 245, 212, .34); box-shadow: 0 30px 120px rgba(0, 0, 0, .72); clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); }
+.rules-modal-header { flex: 0 0 auto; padding: 24px 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; background: rgba(156, 245, 212, .025); border-bottom: 1px solid var(--line); }
+.rules-modal-header .eyebrow { margin: 0 0 9px; }
+.rules-modal-header h2 { margin: 0; font: 700 clamp(30px, 4vw, 48px)/.9 var(--display); text-transform: uppercase; }
+.rules-modal-header p:last-child { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+.rules-modal-close { flex: 0 0 auto; gap: 11px; }
+.rules-modal-close span { color: var(--mint); font-size: 18px; }
+.rules-modal-scroll { min-height: 0; padding: 22px; overflow: auto; }
+.rules-modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rules-modal-grid .rule-section { padding: 20px; }
+.rules-modal-grid .rule-section h2 { margin: 14px 0 9px; font-size: 23px; }
+.rules-modal-grid .rule-section p, .rules-modal-grid .rule-section li { font-size: 11px; line-height: 1.55; }
+.rules-modal-grid .room-types { grid-template-columns: repeat(4, 1fr); }
+
 .rules-shell { min-height: 100vh; background: linear-gradient(90deg, rgba(156,245,212,.025) 1px, transparent 1px), #07100d; background-size: 90px 90px; }
 .rules-hero { max-width: 1180px; margin: 0 auto; padding: 80px 5vw 55px; }
 .rules-hero h1 { max-width: 780px; margin: 0; font: 700 clamp(60px, 9vw, 120px)/.82 var(--display); letter-spacing: -.05em; text-transform: uppercase; }
@@ -264,6 +280,14 @@ a { color: inherit; text-decoration: none; }
   .board-area { height: 68vh; height: 68dvh; min-height: 420px; max-height: 680px; }
   .game-sidebar { min-height: 650px; border-left: 0; border-top: 1px solid var(--line); }
   .board-rotation-hint { display: none; }
+  .rules-modal-layer { padding: 10px; }
+  .rules-modal { max-height: calc(100dvh - 20px); }
+  .rules-modal-header { padding: 19px; align-items: flex-start; }
+  .rules-modal-header p:last-child { display: none; }
+  .rules-modal-scroll { padding: 12px; }
+  .rules-modal-grid { grid-template-columns: 1fr; }
+  .rules-modal-grid .rule-section.wide { grid-column: auto; }
+  .rules-modal-grid .room-types { grid-template-columns: repeat(2, 1fr); }
   .room-topbar { padding: 0 12px; }
   .room-topbar .wordmark > span:last-child { display: none; }
   .connection-pill span:last-child { display: none; }

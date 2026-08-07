@@ -134,22 +134,36 @@ export function BoardScene({ state, selectableTileIds, selectedTileId, onTileSel
   const [targetRotation, setTargetRotation] = useState(0);
   const [dragging, setDragging] = useState(false);
   const renderedRotationRef = useRef(0);
-  const drag = useRef<{ pointerId: number; startX: number; startY: number; startRotation: number; moved: boolean } | undefined>(undefined);
+  const drag = useRef<{ pointerId: number; startX: number; startY: number; startRotation: number; tangentSin: number; tangentCos: number; moved: boolean } | undefined>(undefined);
   const suppressTileClick = useRef(false);
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !event.isPrimary) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startRotation: renderedRotationRef.current, moved: false };
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const offsetX = event.clientX - (bounds.left + bounds.width / 2);
+    const offsetY = event.clientY - (bounds.top + bounds.height / 2);
+    const startAngle = Math.hypot(offsetX, offsetY) < 60 ? Math.PI / 2 : Math.atan2(offsetY, offsetX);
+    drag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startRotation: renderedRotationRef.current,
+      tangentSin: Math.sin(startAngle),
+      tangentCos: Math.cos(startAngle),
+      moved: false,
+    };
     setTargetRotation(renderedRotationRef.current);
     setDragging(true);
   }
 
   function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (!drag.current || drag.current.pointerId !== event.pointerId) return;
-    const distance = event.clientX - drag.current.startX;
-    if (Math.hypot(distance, event.clientY - drag.current.startY) >= DRAG_THRESHOLD) drag.current.moved = true;
-    setTargetRotation(drag.current.startRotation + distance * DRAG_SENSITIVITY);
+    const distanceX = event.clientX - drag.current.startX;
+    const distanceY = event.clientY - drag.current.startY;
+    const tangentDistance = distanceX * drag.current.tangentSin - distanceY * drag.current.tangentCos;
+    if (Math.hypot(distanceX, distanceY) >= DRAG_THRESHOLD) drag.current.moved = true;
+    setTargetRotation(drag.current.startRotation + tangentDistance * DRAG_SENSITIVITY);
   }
 
   function finishDrag(event: ReactPointerEvent<HTMLDivElement>) {
